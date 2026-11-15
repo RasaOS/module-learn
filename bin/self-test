@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Run every test in this Element: unit, end-to-end (vault CLI + Orbit API), and the bench targets' own suites.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+echo "== unit + end-to-end"
+python3 -m unittest discover -s tests -t . 2>&1 | grep -v "^not yet\|^   \|OK (0 errors\|FAIL (2 errors" | tail -n 8
+echo "== bench: vault"
+(cd bench/vault && python3 -m unittest test_vault 2>&1 | tail -n 3)
+echo "== bench: orbit"
+(cd bench/orbit && python3 -m unittest test_orbit 2>&1 | tail -n 3)
+find "$ROOT" -name __pycache__ -type d -prune -exec rm -rf {} +

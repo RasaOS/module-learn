@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Prepare a project to learn the bench `Orbit` API.
+
+    bench/orbit/setup --project /path/to/playground [--brain orbit-acme] [--port 8765]
+
+Then run the server (in its own terminal):
+    python3 bench/orbit/orbit_server.py --port 8765 --time-scale 20 \
+        --audit-log <project>/.bench/orbit/audit.jsonl
+and at the broker console bind the bench credentials (values typed hidden):
+    secret set ORBIT 127.0.0.1          -> orbit_test_client:orbit_test_secret
+    secret set ORBIT_ADMIN 127.0.0.1    -> bench-admin
+"""
+import argparse
+import os
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from _charter import write_draft  # noqa: E402
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--project", required=True)
+ap.add_argument("--brain", default="orbit-acme")
+ap.add_argument("--port", type=int, default=8765)
+a = ap.parse_args()
+project = os.path.realpath(a.project)
+os.makedirs(os.path.join(project, ".bench", "orbit"), exist_ok=True)
+base_url = "http://127.0.0.1:%d" % a.port
+machine = {
+    "brain": a.brain, "target": "the bench Orbit API", "goal": "keep a local copy of all contacts in sync",
+    "finish_line": "contacts list/create/soft-delete/restore graduate; hard delete stays approval-only",
+    "authorization": "bench target shipped with rasa.module.learn; I own it",
+    "channels": {"http": {
+        "base_url": base_url, "allow_private": True,
+        "passive_paths": ["/openapi.json", "/v2", "/.well-known/openid-configuration"],
+        "state_probes": [{"path": "/v2/contacts", "query": {"limit": 50}, "items_field": "data",
+                          "cursor_param": "cursor", "cursor_field": "next_cursor", "max_pages": 5},
+                         {"path": "/v2/account"}],
+        "auth": {"kind": "client_credentials", "secret": "ORBIT", "token_path": "/auth/token"},
+        "reset": {"method": "POST", "path": "/__bench/reset", "header": "X-Bench-Admin",
+                  "header_secret": "ORBIT_ADMIN"},
+        "whoami": {"path": "/v2/account", "id_field": "id", "env_field": "livemode"}, "timeout_s": 10}},
+    "env": "sandbox", "risk_ceiling": "bounded", "budgets": {"acts": 3000, "approvals": 20},
+    "principals": {"agent_ceiling": "bounded", "agent_output": "tokenized", "agent_clients": ["claude-code"]},
+    "ladder": {"N": 3, "M": 10, "K": 3, "wilson_lb": 0.7}, "out_of_scope": ["the server source code"]}
+path = write_draft(project, a.brain, machine, {
+    "Target": "The bench `Orbit` REST API on %s (synthetic and deliberately hostile)." % base_url,
+    "Goal": "Keep a local copy of all contacts in sync.",
+    "Finish line": "contacts list/create/soft-delete/restore graduate; hard delete stays approval-only.",
+    "Authorization": "Bench target shipped with rasa.module.learn; I own it."})
+print("charter draft: %s" % path)

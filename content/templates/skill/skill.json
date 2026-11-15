@@ -1,0 +1,7 @@
+{
+  "uses_actions": ["vault.add"],
+  "params": {"target": {"type": "integer"}},
+  "postcondition": [
+    {"field": "json:.vault/inventory.json#bins.A.widget", "op": "eq", "value": 10}
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "_comment": [
+    "Separation tier S for rasa.module.learn (PLAN §2.2). Merge into your USER settings (~/.claude/settings.json) or managed settings, never project settings alone.",
+    "Replace <PROJECT> with the absolute project path and <CHARTER_HOSTS> with the hosts your charters allow. ~/.local/state/rasa-learn is the default broker state dir.",
+    "Setting names were taken from the Claude Code docs on 2026-11-15: verify them on your installed version (PLAN §21, entry check 1).",
+    "Device files are not covered by the sandbox: hardware targets require tier H (broker as a separate OS user)."
+  ],
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "filesystem": {
+      "denyRead": ["~/.local/state/rasa-learn/"],
+      "denyWrite": [
+        "<PROJECT>/elements/",
+        "<PROJECT>/.claude/learn/lib/",
+        "<PROJECT>/.claude/learn/bin/",
+        "<PROJECT>/.claude/learn/broker.pub",
+        "<PROJECT>/.claude/learn/INDEX.md",
+        "<PROJECT>/.mcp.json"
+      ]
+    },
+    "network": {
+      "deniedDomains": ["<CHARTER_HOSTS>"]
+    }
+  },
+  "permissions": {
+    "deny": [
+      "Read(~/.local/state/rasa-learn/**)",
+      "Edit(~/.local/state/rasa-learn/**)",
+      "Edit(<PROJECT>/elements/**)",
+      "Edit(<PROJECT>/.claude/learn/lib/**)",
+      "Edit(<PROJECT>/.claude/learn/bin/**)",
+      "Edit(<PROJECT>/.claude/learn/broker.pub)",
+      "Edit(<PROJECT>/.mcp.json)"
+    ],
+    "disableBypassPermissionsMode": "disable"
+  }
+}

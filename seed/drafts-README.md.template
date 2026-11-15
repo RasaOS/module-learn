@@ -1,0 +1,10 @@
+# drafts/
+
+The only folder the model writes to. Everything here is a *proposal*:
+
+- `<brain>.charter.md` — a charter draft; `learn charter submit <brain> <file>`
+  queues it for the human to sign at the broker console.
+- `<name>/skill.py` + `<name>/skill.json` — a skill draft; `learn skill submit`.
+- Control definitions as JSON, referenced with `learn control <brain> --json @drafts/<file>.json`.
+
+The broker copies accepted drafts into the brain. Nothing here has any authority.

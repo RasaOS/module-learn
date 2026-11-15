@@ -1,0 +1,12 @@
+# macOS / editor cruft
+.DS_Store
+._*
+*.swp
+*.swo
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+
+# Temp install artifacts
+.claude/

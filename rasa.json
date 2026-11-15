@@ -1,0 +1,81 @@
+{
+  "$schema": "https://rasa-os.github.io/schema/rasa.schema.v1.json",
+  "contract_version": "1.3.0",
+  "name": "rasa.module.learn",
+  "version": "0.1.0",
+  "kind": "module",
+  "aliases": ["module-learn"],
+  "description": "The self-learning module: tell it what to learn and it teaches itself to operate the target (a CLI, an HTTP API; later web UIs, devices, desktop apps) by climbing an evidence-gated ladder, writing each thing it learns into its own brain (a domain Element, shape learned), and exposing every graduated brain through an AI-free bridge for humans, AIs, services and automations. Authority lives in a human-started broker, never in the model.",
+  "source": {
+    "repo": "https://github.com/RasaOS/module-learn",
+    "branch": "main"
+  },
+  "tier": "Pro",
+  "capabilities": [
+    "learn.ladder",
+    "learn.channel-shell",
+    "learn.channel-http",
+    "learn.api-learner",
+    "learn.bridge",
+    "learn.check-brain"
+  ],
+  "permissions": [
+    "fs:write",
+    "shell:exec",
+    "net:http",
+    "elements:author"
+  ],
+  "requires": {
+    "parent_kind": ["domain", "tenant"]
+  },
+  "rasa": {
+    "role": "module",
+    "shape_pattern": "toolkit",
+    "design": "docs/PLAN.md (v0.5) and docs/TEST_PLAN.md (v0.5); canon task SA-0XX tenant-local authored Elements (RasaOS/canon, branch claude/nifty-fermat-1vhvcq)",
+    "note": "Forked in shape from rasa.module.core v0.1.1 (bin/init + bin/check-manifest reused). Authors tenant-local Elements at runtime (brains under <project>/elements/domain-learned-<id>/), which is pending canon task SA-0XX; in the first-party tenant the brain names (rasa.domain.learned.<id>) already satisfy EC §3. The lockfile is written to .claude/learn/rasa.lock.json so it never clobbers another Element's .claude/rasa.lock.json.",
+    "identity": {
+      "one_liner": "the RasaOS self-learning module: learns to operate a target and hands people and AIs the controls",
+      "role": "module",
+      "subject": "learning to operate things",
+      "goal": "turn 'learn to operate X' into a signed, evidence-gated brain with an AI-free bridge"
+    }
+  },
+  "element": {
+    "description": "Files mirrored into the install target per canon ELEMENT_CONTRACT.md §7.",
+    "files": [
+      {"from": "content/README.md", "to": ".claude/learn/README.md", "policy": "file-replace",
+       "note": "What the installed learner is and how to start the broker."},
+      {"from": "content/lib/", "to": ".claude/learn/lib/", "policy": "directory-mirror",
+       "note": "The rasalearn runtime (pure Python 3 standard library)."},
+      {"from": "content/bin/", "to": ".claude/learn/bin/", "policy": "directory-mirror",
+       "note": "Entry points: learn-broker (human), learn (model), check-brain, rasa-bridge, rasa-bridge-mcp."},
+      {"from": "content/doctrine/", "to": ".claude/learn/doctrine/", "policy": "directory-mirror",
+       "note": "How Claude learns: the ladder, evidence, safety, asking the human."},
+      {"from": "content/profiles/", "to": ".claude/learn/profiles/", "policy": "directory-mirror",
+       "note": "Per-medium learning knowledge (cli, api, media, monitor, web-ui, device)."},
+      {"from": "content/templates/", "to": ".claude/learn/templates/", "policy": "directory-mirror",
+       "note": "Charter and skill skeletons."},
+      {"from": "content/settings/", "to": ".claude/learn/settings/", "policy": "directory-mirror",
+       "note": "Example Claude Code settings for separation tier S (merge into user or managed settings; never applied automatically)."},
+      {"from": "content/skills/learn/", "to": ".claude/skills/learn/", "policy": "directory-mirror",
+       "note": "The /learn skill that drives the ladder through the learn client."}
+    ]
+  },
+  "seed": {
+    "description": "One-time files copied at install only. Per canon ELEMENT_CONTRACT.md §7.",
+    "files": [
+      {"from": "seed/config.json.template", "to": ".claude/learn/config.json", "policy": "skip-if-exists",
+       "note": "Learner config: brain name publisher (default rasa)."},
+      {"from": "seed/learn.gitignore.template", "to": ".claude/learn/.gitignore", "policy": "skip-if-exists",
+       "note": "Keeps run/ (socket, agent credential) out of git."},
+      {"from": "seed/drafts-README.md.template", "to": ".claude/learn/drafts/README.md", "policy": "skip-if-exists",
+       "note": "The only folder the model writes: charter drafts, control JSON, skill drafts."},
+      {"from": "seed/rasa.lock.json.template", "to": ".claude/learn/rasa.lock.json", "policy": "init-only-with-sha",
+       "note": "Stamped with the Element HEAD SHA at init."}
+    ]
+  },
+  "scaffold": {
+    "description": "Directories created at init.",
+    "directories": ["elements", ".claude/learn/drafts", ".claude/learn/run"]
+  }
+}

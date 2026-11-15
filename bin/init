@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+#
+# rasa.module.learn init — installs the learner into a project.
+#
+# Reused from rasa.module.core's canonical installer (manifest-driven, no
+# hardcoded file list) plus three learner steps: create the scaffold
+# directories, and print how to start the broker.
+#
+# Usage:
+#   bin/init [target-dir]
+#
+# If [target-dir] is omitted, the current working directory is used.
+#
+# This script is the Element-primitive installer per canon
+# ELEMENT_CONTRACT.md §7 (install policies). What gets installed
+# is declared entirely in rasa.json — this script holds NO
+# hardcoded file list. It reads the Connection Contract and applies
+# each entry in element.files[] and seed.files[] by its declared
+# policy.
+#
+
+set -euo pipefail
+
+# ---------- Paths + args ----------
+
+ELEMENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TARGET="${1:-$(pwd)}"
+TARGET="$(cd "$TARGET" && pwd)"
+
+if [[ "$TARGET" == "$ELEMENT_DIR" ]]; then
+  echo "✗ Refusing to install into the Element's own folder." >&2
+  echo "  Per ELEMENT_CONTRACT — Elements don't install into themselves." >&2
+  exit 1
+fi
+
+# ---------- Read rasa.json ----------
+
+MANIFEST="$ELEMENT_DIR/rasa.json"
+
+if [[ ! -f "$MANIFEST" ]]; then
+  echo "✗ rasa.json not found at $MANIFEST" >&2
+  exit 1
+fi
+
+# Resolve Element identity for lockfile stamping
+ELEMENT_NAME="$(python3 -c "import json; print(json.load(open('$MANIFEST'))['name'])")"
+ELEMENT_KIND="$(python3 -c "import json; print(json.load(open('$MANIFEST'))['kind'])")"
+ELEMENT_VERSION="$(python3 -c "import json; print(json.load(open('$MANIFEST'))['version'])")"
+ELEMENT_REPO="$(python3 -c "import json; print(json.load(open('$MANIFEST'))['source']['repo'])")"
+ELEMENT_BRANCH="$(python3 -c "import json; print(json.load(open('$MANIFEST'))['source']['branch'])")"
+
+# Resolve current Element SHA
+ELEMENT_SHA="$(git -C "$ELEMENT_DIR" rev-parse HEAD 2>/dev/null || echo "uncommitted")"
+TODAY="$(date -u +%Y-%m-%d)"
+
+echo "→ Installing $ELEMENT_NAME @ $ELEMENT_VERSION ($ELEMENT_SHA)"
+echo "  into: $TARGET"
+echo ""
+
+# ---------- Apply element.files[] ----------
+
+count_elem="$(python3 -c "import json; print(len(json.load(open('$MANIFEST')).get('element', {}).get('files', [])))")"
+
+if [[ "$count_elem" -eq 0 ]]; then
+  echo "  element.files[] empty."
+else
+  echo "  Applying $count_elem element.files[] entries..."
+  python3 - "$MANIFEST" "$ELEMENT_DIR" "$TARGET" <<'PYEOF'
+import json, os, shutil, sys
+
+manifest_path, element_dir, target = sys.argv[1], sys.argv[2], sys.argv[3]
+manifest = json.load(open(manifest_path))
+
+for entry in manifest.get('element', {}).get('files', []):
+    src = os.path.join(element_dir, entry['from'])
+    dst = os.path.join(target, entry['to'])
+    policy = entry['policy']
+    if policy == 'opt-in':
+        continue  # not installed automatically — create nothing in the target
+    # Only materialize the target directory for policies that write.
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if policy == 'directory-mirror':
+        if os.path.isdir(src):
+            shutil.copytree(src, dst, dirs_exist_ok=True)
+    elif policy == 'file-replace':
+        shutil.copy2(src, dst)
+    else:
+        print(f"  ⚠ unknown element.files[] policy: {policy} for {entry['from']}", file=sys.stderr)
+PYEOF
+fi
+
+# ---------- Apply seed.files[] ----------
+
+count_seed="$(python3 -c "import json; print(len(json.load(open('$MANIFEST')).get('seed', {}).get('files', [])))")"
+
+if [[ "$count_seed" -eq 0 ]]; then
+  echo "  seed.files[] empty — no one-time files to copy."
+else
+  echo "  Applying $count_seed seed.files[] entries..."
+  python3 - "$MANIFEST" "$ELEMENT_DIR" "$TARGET" \
+    "$ELEMENT_NAME" "$ELEMENT_KIND" "$ELEMENT_VERSION" \
+    "$ELEMENT_REPO" "$ELEMENT_BRANCH" "$ELEMENT_SHA" "$TODAY" <<'PYEOF'
+import json, os, shutil, sys
+
+(manifest_path, element_dir, target,
+ elem_name, elem_kind, elem_version,
+ elem_repo, elem_branch, elem_sha, today) = sys.argv[1:11]
+
+manifest = json.load(open(manifest_path))
+
+subs = {
+    '{{ELEMENT_NAME}}':    elem_name,
+    '{{ELEMENT_KIND}}':    elem_kind,
+    '{{ELEMENT_VERSION}}': elem_version,
+    '{{ELEMENT_REPO}}':    elem_repo,
+    '{{ELEMENT_BRANCH}}':  elem_branch,
+    '{{ELEMENT_SHA}}':     elem_sha,
+    '{{TODAY}}':           today,
+}
+
+for entry in manifest.get('seed', {}).get('files', []):
+    src = os.path.join(element_dir, entry['from'])
+    dst = os.path.join(target, entry['to'])
+    policy = entry['policy']
+
+    if policy == 'skip-if-exists' and os.path.exists(dst):
+        print(f"    · skip (exists): {entry['to']}")
+        continue
+
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+
+    if policy == 'init-only-with-sha':
+        with open(src) as f:
+            content = f.read()
+        for k, v in subs.items():
+            content = content.replace(k, v)
+        with open(dst, 'w') as f:
+            f.write(content)
+        print(f"    · stamp: {entry['to']}")
+    elif policy in ('skip-if-exists', 'file-replace'):
+        # skip-if-exists already handled the exists case above
+        shutil.copy2(src, dst)
+        print(f"    · copy: {entry['to']}")
+    else:
+        print(f"    ⚠ unknown seed.files[] policy: {policy} for {entry['from']}", file=sys.stderr)
+PYEOF
+fi
+
+# ---------- Scaffold directories (rasa.json scaffold.directories) ----------
+python3 - "$MANIFEST" "$TARGET" <<'PYEOF'
+import json, os, sys
+m = json.load(open(sys.argv[1]))
+for d in m.get('scaffold', {}).get('directories', []):
+    os.makedirs(os.path.join(sys.argv[2], d), exist_ok=True)
+    print(f"    · dir: {d}")
+PYEOF
+chmod +x "$TARGET/.claude/learn/bin/"* 2>/dev/null || true
+
+# ---------- Clone the Element source into <target>/kit/<folder>/ (the /kit stash) ----------
+# A persistent, pinned reference clone of the Element's source repo. It powers
+# /sync (smart-pull upstream changes) and /promote (smart-push local changes back
+# upstream). Cloned from the local Element dir (fast, no network); origin is
+# repointed at the real upstream so /sync + /promote fetch/push GitHub.
+ELEMENT_FOLDER="$(basename "$ELEMENT_DIR")"
+KIT_DIR="$TARGET/kit/$ELEMENT_FOLDER"
+if command -v git >/dev/null 2>&1 && [[ "$ELEMENT_SHA" != "uncommitted" ]]; then
+  if [[ -d "$KIT_DIR/.git" ]]; then
+    echo "  kit: kit/$ELEMENT_FOLDER already present (left as-is)"
+  else
+    mkdir -p "$TARGET/kit"
+    if git clone --quiet "$ELEMENT_DIR" "$KIT_DIR" 2>/dev/null; then
+      git -C "$KIT_DIR" remote set-url origin "$ELEMENT_REPO" 2>/dev/null || true
+      git -C "$KIT_DIR" checkout --quiet "$ELEMENT_SHA" 2>/dev/null || true
+      echo "  kit: cloned → kit/$ELEMENT_FOLDER (origin $ELEMENT_REPO, pinned ${ELEMENT_SHA:0:12})"
+    else
+      echo "  kit: ⚠ clone failed for $ELEMENT_FOLDER — /sync + /promote will clone on first use" >&2
+    fi
+  fi
+fi
+
+# ---------- Stamp the RasaOS identity (element layer — regenerated every install) ----------
+# Canon SA-025: who this element is, rendered from rasa.identity into
+# .claude/rasa-identity.md so any session loading this project immediately knows
+# its identity. Regenerated on every install/upgrade (never goes stale). The
+# DEPLOYMENT layer is the separate, project-owned .claude/rasa-deployment.md.
+python3 - "$MANIFEST" "$TARGET" "$ELEMENT_SHA" "$TODAY" <<'PYEOF'
+import json, os, sys
+manifest_path, target, sha, today = sys.argv[1:5]
+m = json.load(open(manifest_path))
+name = m.get('name', ''); kind = m.get('kind', '')
+idn = (m.get('rasa') or {}).get('identity') or {}
+one  = idn.get('one_liner') or f"a RasaOS {kind}"
+role = idn.get('role') or kind
+subj = idn.get('subject') or ''
+goal = idn.get('goal') or ''
+cdir = os.path.join(target, '.claude'); os.makedirs(cdir, exist_ok=True)
+has_depl = os.path.exists(os.path.join(cdir, 'rasa-deployment.md'))
+depl = ("See `.claude/rasa-deployment.md` for the deployment layer (what this project is, for whom, on what platform)."
+        if has_depl else
+        "Not filled yet — describe this project in `.claude/rasa-deployment.md` (what it is, for whom, on what platform).")
+out = f"""# Who you are — RasaOS identity
+
+*(GENERATED by `bin/init` at install; regenerated on upgrade. Read this first — it is who you are.)*
+
+**RasaOS** — the operating system for agentic AI vertical platforms.
+
+You are **`{name}`** — {one}.
+
+- **Substrate:** RasaOS
+- **Element:** `{name}` — a **{role}** for **{subj}**
+- **Goal:** {goal}
+- **Pinned:** `{sha}` · stamped {today}
+
+## Deployment (the last layer)
+
+{depl}
+
+---
+
+When asked **"who are you?"**, compose the answer across all three layers —
+RasaOS + this element + the deployment:
+
+> "I am a RasaOS **{role}** for **{subj}**" + the deployment layer
+> (e.g. "…, an iOS product for a company called VSI").
+
+Or run **/whoami**.
+"""
+open(os.path.join(cdir, 'rasa-identity.md'), 'w').write(out)
+print("  identity: generated .claude/rasa-identity.md")
+PYEOF
+
+echo ""
+echo "✓ $ELEMENT_NAME @ $ELEMENT_VERSION installed into $TARGET"
+echo "  Lockfile:  $TARGET/.claude/learn/rasa.lock.json"
+echo "  Identity:  $TARGET/.claude/rasa-identity.md (+ rasa-deployment.md — fill it in)"
+echo "  Kit stash: $TARGET/kit/$ELEMENT_FOLDER (for /sync + /promote)"
+
+echo ""
+echo "Next:"
+echo "  1. In YOUR OWN terminal (not inside Claude Code), start the broker and keep it open:"
+echo "       cd $TARGET && .claude/learn/bin/learn-broker"
+echo "  2. Merge .claude/learn/settings/claude-tier-s.example.json into your user Claude Code settings"
+echo "     (separation tier S; see .claude/learn/README.md)."
+echo "  3. At the broker console type 'pair'; in Claude Code run:  .claude/learn/bin/learn pair <code>"
+echo "  4. Ask Claude to /learn something."
