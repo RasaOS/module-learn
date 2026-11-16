@@ -7,7 +7,7 @@ but this release was not run on macOS yet.
 ## 1. Get the code and check it
 
 ```bash
-git clone https://github.com/RasaOS/module-learn     # once published (see the tenant's staging/publish-module-learn.sh)
+git clone https://github.com/RasaOS/module-learn
 cd module-learn
 bin/self-test          # unit + end-to-end + bench suites; takes ~30 s
 ```
