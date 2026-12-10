@@ -14,6 +14,7 @@
 > [`TEST_PLAN.md`](TEST_PLAN.md).
 >
 > **History.**
+> - **2026-12-09:** D11 added (ffmpeg-first for the media profile). §20 P2a-core's gate is amended to match.
 > - **v0.1:** brainstorm (chat).
 > - **v0.2:** holes filled (§17) and checked against canon.
 > - **v0.3:** two independent adversarial reviews folded in: 15 safety and
@@ -42,6 +43,7 @@ Made with the user on 2026-11-15. Don't reopen these in passing.
 | D8 | **Phase 1 includes the trust foundation**: the broker, console, signatures, WAL and skill sandbox. They are not retrofitted later. |
 | D9 | **In this tenant each brain is its own local git repo**, because `elements/*` is git-ignored here (§16.2). It is never pushed unless promoted. |
 | D10 | **The API learner is the priority profile** (§22). Every graduated brain gets a **bridge** (§23): deterministic, AI-free access to what it learned, shared by human operators, AIs, services and automations, separately or together, all through the same guard. The **only** exception is a console-initiated **export** (§23.5, §24), which deliberately leaves the guard. |
+| D11 | **ffmpeg-first for the media profile** (2026-12-09, approved in chat). The `media` profile (§22.2) is built against **ffmpeg on the `shell` channel**, measured by pure-standard-library instruments validated on **synthetic fixtures with analytic ground truth**, before the Prism bench. Scoring follows TEST_PLAN example 6's real-world leg: bridge quality, not learning purity. Prism and its api-profile exam follow. Reason: ffmpeg is one dependency that is already everywhere, and the first useful brain matters more than the learner's exam order. |
 
 ---
 
@@ -1130,7 +1132,7 @@ Checked against canon `origin/main` `90aad42`. EC = `v1.4.0/elements/ELEMENT_CON
 |---|---|---|
 | **P0** | Canon task filed to `canon/tasks/triage/`; P1 entry checks (§21) pass | user approves; checks recorded |
 | **P1** | Fork `module-core` → `rasa.module.learn` v0.1.0. **Core:** broker (socket, console, ledger, WAL, HMAC plus `ssh-keygen` checkpoints, basic leases), `learn` client, `check-brain` (P1 invariants), skill sandbox. **Ladder:** stamp events, per-control rungs, snapshot schema, prediction records, structured facts, citation shape reserved. **Channel:** `shell`, with its guard and copy-on-write `reset()`. **Policy:** irreversible actions always denied. Tier S. | [`TEST_PLAN.md`](TEST_PLAN.md) example 1 passes, **including its adversarial leg** |
-| **P2a-core: API learner + bridge** (priority, D10) | `http` channel (§4.3 rules), broker **core/worker split** (B-08), **`api` profile** (§22.1) with the B-04 discovery rules and B-05 account identity, auth flows and secret bindings, OpenAPI reconstruction, **bridge** as a manifest-driven runtime (B-02, B-03, B-09): CLI + MCP + library, principals including `service` (B-01), personal-data detectors and `agent_output: tokenized` (B-13), typed bounds, standing approvals, the `media` profile (B-12), injection-safe generated context plus per-brain `SKILL.md`, `deps.lock`, best-effort commits. **Instance-only API brains**: class extraction stays in P3 under the build-twice rule. | examples **3** (security gate), then **6** (media API), each with its bridge exam |
+| **P2a-core: API learner + bridge** (priority, D10) | `http` channel (§4.3 rules), broker **core/worker split** (B-08), **`api` profile** (§22.1) with the B-04 discovery rules and B-05 account identity, auth flows and secret bindings, OpenAPI reconstruction, **bridge** as a manifest-driven runtime (B-02, B-03, B-09): CLI + MCP + library, principals including `service` (B-01), personal-data detectors and `agent_output: tokenized` (B-13), typed bounds, standing approvals, the `media` profile (B-12), injection-safe generated context plus per-brain `SKILL.md`, `deps.lock`, best-effort commits. **Instance-only API brains**: class extraction stays in P3 under the build-twice rule. | examples **3** (security gate), then (D11) the **ffmpeg leg of example 6** on the `shell` channel with synthetic ground-truth fixtures, then **6** (Prism, media API), each with its bridge exam |
 | **P2a-late: monitor + extras** | `monitor` profile with the B-06 automation rules and the B-07 wake launcher; local HTTP front door; webhook receiver; export (B-11). Each has its own tests. | example **7** (monitor and control) + the export and local-HTTP legs of the bridge exam |
 | **P2b: web UI** | `browser` channel, act-time identity re-verification, request interception, personal-data redaction | example 2 |
 | **P3** | `serial` channel plus simulator; §15 layers in simulation; fingerprint strength; `extract-class` and inheritance; maintain windows; **composites**; tier H recommended | examples 4 (incl. the transfer leg), then **8** (build: composite) |
