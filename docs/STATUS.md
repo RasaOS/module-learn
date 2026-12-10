@@ -27,7 +27,7 @@ map from that design to this code.
 | Phase | Missing |
 |---|---|
 | P1 hardening | the broker **core/worker split** (B-08): HTTP/JSON parsing still runs in the broker process; skill sandbox profiles are untested on macOS; host-global fenced leases across brokers (today: one broker per project, serialized) |
-| P2a-core | `media` profile and the Prism bench; GraphQL / JSON-RPC handling; standing approvals; `deps.lock`; best-effort commits per stamp |
+| P2a-core | `media` profile (D11: ffmpeg-first; **unreleased progress:** the instrument layer `rasalearn.media` has a pure-stdlib WAV reader/writer and an EBU R128 meter, not yet wired into snapshots) and the Prism bench; GraphQL / JSON-RPC handling; standing approvals; `deps.lock`; best-effort commits per stamp |
 | P2a-late | `monitor` profile (watches, alerts, automations), AI wake launcher, local-HTTP front door, webhook receiver, export, Hearth bench |
 | P2b | `browser` channel, Ledgerly bench |
 | P3 | `serial` channel + simulator, class extraction and inheritance, composites, maintain windows, Mantis and Forge benches |
